@@ -23,7 +23,8 @@ jobs:
       fail-fast: false
       matrix:
         target: [aarch64-apple-darwin, x86_64-apple-darwin]
-    runs-on: macos-latest
+    # Intel runners build both targets; the arm64 pool was out of capacity.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
@@ -36,8 +37,8 @@ jobs:
         run: |
           mkdir -p "$HOME/.cargo/bin"
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          curl -fsSL "https://github.com/trunk-rs/trunk/releases/download/v0.22.2/trunk-aarch64-apple-darwin.tar.gz" | tar -xz -C "$HOME/.cargo/bin"
-          curl -fsSL "https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v2.13.0/cargo-tauri-aarch64-apple-darwin.zip" -o /tmp/cargo-tauri.zip
+          curl -fsSL "https://github.com/trunk-rs/trunk/releases/download/v0.22.2/trunk-x86_64-apple-darwin.tar.gz" | tar -xz -C "$HOME/.cargo/bin"
+          curl -fsSL "https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v2.13.0/cargo-tauri-x86_64-apple-darwin.zip" -o /tmp/cargo-tauri.zip
           unzip -o /tmp/cargo-tauri.zip -d "$HOME/.cargo/bin"
           chmod +x "$HOME/.cargo/bin/cargo-tauri"
       - name: Build .app and .dmg
