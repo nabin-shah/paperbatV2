@@ -1,0 +1,89 @@
+name: Build desktop
+
+# Builds installable desktop apps as workflow artifacts. Never publishes a release.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["build/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "--remap-path-prefix=${{ github.workspace }}=/paperbat"
+
+jobs:
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: ${{ matrix.target }},wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@779680da715d629ac1d338a641029a2f4372abb5 # v2.8.2
+        with:
+          key: ${{ matrix.target }}
+      - name: Install Trunk & cargo-tauri
+        run: |
+          curl -fsSL "https://github.com/trunk-rs/trunk/releases/download/v0.22.2/trunk-aarch64-apple-darwin.tar.gz" | tar -xz -C "$HOME/.cargo/bin"
+          curl -fsSL "https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v2.13.0/cargo-tauri-aarch64-apple-darwin.zip" -o /tmp/cargo-tauri.zip
+          unzip -o /tmp/cargo-tauri.zip -d "$HOME/.cargo/bin"
+          chmod +x "$HOME/.cargo/bin/cargo-tauri"
+      - name: Build .app and .dmg
+        working-directory: apps/desktop/src-tauri
+        run: cargo tauri build --target ${{ matrix.target }} --bundles app,dmg -- --locked
+      - name: Check the PDF document icon is bundled
+        run: |
+          contents="target/${{ matrix.target }}/release/bundle/macos/Paperbat.app/Contents"
+          cmp apps/desktop/src-tauri/icons/pdf.icns "$contents/Resources/pdf.icns"
+          icon=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDocumentTypes:0:CFBundleTypeIconFile" "$contents/Info.plist")
+          test "$icon" = pdf.icns
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIconFile" "$contents/Info.plist"
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: desktop-macos-${{ matrix.target }}
+          path: target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@779680da715d629ac1d338a641029a2f4372abb5 # v2.8.2
+      - name: Install Trunk & cargo-tauri
+        shell: pwsh
+        run: |
+          $tzip = "$env:TEMP\trunk.zip"
+          Invoke-WebRequest "https://github.com/trunk-rs/trunk/releases/download/v0.22.2/trunk-x86_64-pc-windows-msvc.zip" -OutFile $tzip
+          Expand-Archive $tzip "$env:USERPROFILE\.cargo\bin" -Force
+          $czip = "$env:TEMP\cargo-tauri.zip"
+          Invoke-WebRequest "https://github.com/tauri-apps/tauri/releases/download/tauri-cli-v2.13.0/cargo-tauri-x86_64-pc-windows-msvc.zip" -OutFile $czip
+          Expand-Archive $czip "$env:USERPROFILE\.cargo\bin" -Force
+      - name: Build NSIS and MSI installers
+        working-directory: apps/desktop/src-tauri
+        run: cargo tauri build --bundles nsis,msi -- --locked
+      - name: Check the PDF document icon is in the installer
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem "target\release\bundle\nsis\*.exe")[0].FullName
+          $list = 7z l $setup | Out-String
+          if ($list -notmatch 'pdf\.ico') { Write-Output $list; throw "pdf.ico missing from installer" }
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: desktop-windows
+          path: |
+            target/release/bundle/nsis/*.exe
+            target/release/bundle/msi/*.msi
+          if-no-files-found: error

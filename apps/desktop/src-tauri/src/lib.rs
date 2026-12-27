@@ -1505,7 +1505,13 @@ async fn cmd_set_default_pdf_app() -> Result<String, String> {
                 .map(|n| n.to_string_lossy().to_string())
                 .unwrap_or_else(|| "paperbat-desktop.exe".to_string());
             let open_cmd = format!("\"{exe_s}\" \"%1\"");
-            let icon_val = format!("{exe_s},0");
+            // The portable exe ships without pdf.ico; fall back to the app icon there.
+            let pdf_icon = exe.with_file_name("pdf.ico");
+            let icon_val = if pdf_icon.exists() {
+                pdf_icon.to_string_lossy().to_string()
+            } else {
+                format!("{exe_s},0")
+            };
             let app_key = format!(r"HKCU\Software\Classes\Applications\{exe_name}");
 
             let app_types_key = format!(r"{app_key}\SupportedTypes");

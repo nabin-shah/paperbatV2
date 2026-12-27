@@ -1,7 +1,7 @@
 !macro NSIS_HOOK_POSTINSTALL
   WriteRegStr SHCTX "Software\Classes\Paperbat.PDF" "" "Paperbat PDF Document"
   WriteRegStr SHCTX "Software\Classes\Paperbat.PDF" "FriendlyTypeName" "Paperbat PDF Document"
-  WriteRegStr SHCTX "Software\Classes\Paperbat.PDF\DefaultIcon" "" "$INSTDIR\paperbat-desktop.exe,0"
+  WriteRegStr SHCTX "Software\Classes\Paperbat.PDF\DefaultIcon" "" "$INSTDIR\pdf.ico"
   WriteRegStr SHCTX "Software\Classes\Paperbat.PDF\shell\open\command" "" '"$INSTDIR\paperbat-desktop.exe" "%1"'
   WriteRegStr SHCTX "Software\Classes\.pdf\OpenWithProgids" "Paperbat.PDF" ""
   WriteRegStr SHCTX "Software\Classes\Applications\paperbat-desktop.exe\SupportedTypes" ".pdf" ""
